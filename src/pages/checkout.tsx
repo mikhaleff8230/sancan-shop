@@ -28,6 +28,7 @@ import { trackBeginCheckout, trackCheckoutVerify } from '@/lib/metrika';
 const CheckoutPage: NextPageWithLayout = () => {
   const router = useRouter();
   const { me } = useMe();
+  const currentUser = me as any;
   const { t } = useTranslation('common');
   const {
     items,
@@ -52,13 +53,14 @@ const CheckoutPage: NextPageWithLayout = () => {
       toast.error(data?.message);
     },
   });
-  const [name, setName] = useState(me?.name || '');
-  const [email, setEmail] = useState(me?.email || '');
-  const [phone, setPhone] = useState(me?.profile?.contact || '');
-  const [address, setAddress] = useState(me?.adres || '');
+  const [name, setName] = useState(currentUser?.name || '');
+  const [email, setEmail] = useState(currentUser?.email || '');
+  const [phone, setPhone] = useState(currentUser?.profile?.contact || '');
+  const [address, setAddress] = useState(currentUser?.adres || '');
   const [note, setNote] = useState('');
   const [selectedAddress, setSelectedAddress] = useState<UserAddress | null>(null);
   const [deliveryType, setDeliveryType] = useState<'pvz' | 'courier'>('pvz');
+  const isDigitalOnly = items.length > 0 && items.every((item: any) => item.is_digital === true);
   const checkoutTrackedRef = useRef(false);
   
   // Используем только локальное состояние телефона
@@ -94,9 +96,9 @@ const CheckoutPage: NextPageWithLayout = () => {
       name,
       email,
       phone: finalPhone,
-      address: deliveryType === 'courier' ? address : '',
+      address: isDigitalOnly ? 'Цифровая доставка' : deliveryType === 'courier' ? address : '',
       comment: note,
-      delivery_type: deliveryType,
+      delivery_type: isDigitalOnly ? 'digital' : deliveryType,
     };
 
     trackCheckoutVerify(items, total);
@@ -112,7 +114,7 @@ const CheckoutPage: NextPageWithLayout = () => {
       })),
       shipping_address: shippingAddress,
       payment_gateway: 'tinkoff',
-    });
+    } as any);
   }
   return (
     <>
@@ -121,7 +123,9 @@ const CheckoutPage: NextPageWithLayout = () => {
         {/* Форма с инпутами - ВСЕГДА отображается */}
         <form className="sancan-ozon-section mb-4 md:mb-5 3xl:mb-6" onSubmit={e => e.preventDefault()}>
           <h1 className="mb-2 text-3xl font-extrabold text-ozon-text">Оформление заказа</h1>
-          <p className="mb-6 text-sm text-ozon-muted">Заполните контактные данные и выберите доставку.</p>
+          <p className="mb-6 text-sm text-ozon-muted">
+            {isDigitalOnly ? 'Заполните контактные данные для электронной выдачи.' : 'Заполните контактные данные и выберите доставку.'}
+          </p>
           <h2 className="flex items-center justify-between border-b border-ozon-border pb-4 text-lg font-bold text-ozon-text">
             Контактные данные
           </h2>
@@ -131,7 +135,11 @@ const CheckoutPage: NextPageWithLayout = () => {
           <div className="px-5 py-4 sm:py-6 sm:px-7">
             <CInput label="Email" value={email} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)} required />
           </div>
-          {/* Выбор типа доставки */}
+          {isDigitalOnly ? (
+            <div className="mx-5 my-4 rounded-xl bg-blue-50 p-4 text-sm text-ozon-blue sm:mx-7">
+              Цифровой заказ появится в личном кабинете после подтверждённой оплаты. Адрес доставки не требуется.
+            </div>
+          ) : <>
           <div className="px-5 py-4 sm:py-6 sm:px-7">
             <label className="block mb-3 text-sm font-medium">Тип доставки</label>
             <div className="flex gap-4">
@@ -174,6 +182,7 @@ const CheckoutPage: NextPageWithLayout = () => {
               <CInput label="Адрес доставки" value={address} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAddress(e.target.value)} required />
             </div>
           )}
+          </>}
           <div className="px-5 py-4 sm:py-6 sm:px-7">
             <label className="block mb-2">Телефон</label>
             <PhoneInput className="w-full" defaultValue={phone} />
@@ -241,6 +250,7 @@ const CheckoutPage: NextPageWithLayout = () => {
                 clearCart={resetCart}
                 selectedAddress={selectedAddress}
                 deliveryType={deliveryType}
+                isDigitalOnly={isDigitalOnly}
               />
             )}
           </div>

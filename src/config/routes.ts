@@ -8,6 +8,7 @@ const routes = {
   about: '/about-us',
   contact: '/contact-us',
   purchases: '/purchases',
+  subscriptions: '/subscriptions',
   wishlists: '/wishlists',
   reports: '/reports',
   questions: '/questions',

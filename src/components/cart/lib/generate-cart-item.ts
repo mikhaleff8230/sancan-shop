@@ -13,5 +13,6 @@ export function generateCartItem(item: any) {
     },
     language: item.language,
     payment_method: item.payment_method,
+    is_digital: Boolean(item.is_digital),
   };
 }

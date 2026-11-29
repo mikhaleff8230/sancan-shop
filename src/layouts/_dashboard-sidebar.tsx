@@ -19,7 +19,7 @@ import { CreditCardIcon } from '@/components/icons/credit-card-icon';
 import { useMe } from '@/data/user';
 import usePrice from '@/lib/hooks/use-price';
 import { LayoutIcon } from '@/components/icons/layout-icon';
-import { MessageCircle } from 'lucide-react';
+import { KeyRound, MessageCircle } from 'lucide-react';
 
 // Мои карты - временно скрыто (в разработке)
 // Плейсы - удалено из меню
@@ -36,6 +36,12 @@ const menuItems = [
     icon: <PurchaseIcon className="h-[15px] w-[15px] sm:h-4 sm:w-4" />,
     label: 'text-auth-purchase',
     path: routes.purchases,
+  },
+  {
+    id: 11,
+    icon: <KeyRound className="h-[15px] w-[15px] sm:h-4 sm:w-4" />,
+    label: 'Мои подписки',
+    path: routes.subscriptions,
   },
   // {
   //   id: 3,

@@ -21,6 +21,7 @@ export const API_ENDPOINTS = {
   ORDERS: '/orders',
   ORDERS_CHECKOUT_VERIFY: 'orders/checkout/verify',
   ORDERS_DOWNLOADS: '/downloads',
+  MY_SUBSCRIPTIONS: '/my-subscriptions',
   ORDERS_CANCEL: '/orders',
   GENERATE_DOWNLOADABLE_PRODUCT_LINK: '/downloads/digital-file',
   USERS: '/users',

@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useAtom } from 'jotai';
 import toast from 'react-hot-toast';
 import client from '@/data/client';
+import { getAuthToken } from '@/data/client/token.utils';
 import usePrice from '@/lib/hooks/use-price';
 import Button from '@/components/ui/button';
 import { useCart } from '@/components/cart/lib/cart.context';
@@ -36,9 +37,10 @@ interface CartCheckoutProps {
   clearCart: () => void;
   selectedAddress?: any; // ПВЗ адрес выбранный в верхней форме
   deliveryType: 'pvz' | 'courier';
+  isDigitalOnly: boolean;
 }
 
-export default function CartCheckout({ name, email, phone, address, note, clearCart, selectedAddress, deliveryType }: CartCheckoutProps) {
+export default function CartCheckout({ name, email, phone, address, note, clearCart, selectedAddress, deliveryType, isDigitalOnly }: CartCheckoutProps) {
   const { settings } = useSettings();
   const router = useRouter();
   const { t } = useTranslation('common');
@@ -124,7 +126,7 @@ export default function CartCheckout({ name, email, phone, address, note, clearC
   // Создание заказа с поддержкой ПВЗ
   async function createOrder() {
     // Проверяем выбран ли адрес для ПВЗ доставки
-    if (deliveryType === 'pvz' && !selectedAddress) {
+    if (!isDigitalOnly && deliveryType === 'pvz' && !selectedAddress) {
       toast.error('Выберите пункт выдачи заказов');
       return;
     }
@@ -134,7 +136,7 @@ export default function CartCheckout({ name, email, phone, address, note, clearC
       return;
     }
 
-    if (deliveryType === 'courier' && !address) {
+    if (!isDigitalOnly && deliveryType === 'courier' && !address) {
       toast.error('Укажите адрес доставки');
       return;
     }
@@ -144,7 +146,14 @@ export default function CartCheckout({ name, email, phone, address, note, clearC
     trackCheckoutSubmit(items, amount);
 
     // Подготавливаем данные адреса доставки
-    const shippingAddress = deliveryType === 'pvz' && selectedAddress ? {
+    const shippingAddress = isDigitalOnly ? {
+      name,
+      email,
+      phone,
+      address: 'Цифровая доставка',
+      comment: note,
+      delivery_type: 'digital',
+    } : deliveryType === 'pvz' && selectedAddress ? {
       name,
       email,
       phone,
@@ -187,28 +196,25 @@ export default function CartCheckout({ name, email, phone, address, note, clearC
 
     try {
       // Всегда используем YooKassa endpoint
-      const endpoint = 'https://api.sancan.ru/api/custom-yookassa-order';
-      
-      console.log('=== CHECKOUT DEBUG ===');
-      console.log('Creating order with YooKassa');
-      console.log('Endpoint:', endpoint);
-      console.log('Payload:', orderPayload);
+      const apiBase = (process.env.NEXT_PUBLIC_REST_API_ENDPOINT || 'https://api.sancan.ru')
+        .replace(/\/$/, '').replace(/\/api$/, '');
+      const endpoint = `${apiBase}/api/custom-yookassa-order`;
+      const authToken = getAuthToken();
       
       const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
         body: JSON.stringify(orderPayload),
       });
       
-      console.log('Response status:', res.status);
-      
-      let data = {};
+      let data: any = {};
       const text = await res.text();
-      console.log('Response text:', text);
       
       try {
         data = JSON.parse(text);
-        console.log('Response data:', data);
       } catch (e) {
         console.error('Failed to parse response:', e);
         toast.error('Бэкенд вернул некорректный ответ.');
@@ -218,7 +224,6 @@ export default function CartCheckout({ name, email, phone, address, note, clearC
       
       // Проверяем статус ответа
       if (!res.ok) {
-        console.error('HTTP error:', data);
         toast.error(`Ошибка создания заказа (${res.status}): ${data.message || text}`);
         setLoading(false);
         return;
@@ -226,15 +231,10 @@ export default function CartCheckout({ name, email, phone, address, note, clearC
       
       setLoading(false);
       
-      console.log('Processing response:', data);
-      console.log('Gateway:', payment_gateway);
-      console.log('Has confirmation_token:', !!data.confirmation_token);
-      console.log('Has payment_url:', !!data.payment_url);
       
       // Для YooKassa возвращается confirmation_token для виджета
       if (data && data.confirmation_token) {
         trackOrderCreated(data, items, amount);
-        console.log('Redirecting to YooKassa widget...');
         // Сохраняем данные для отображения виджета
         localStorage.setItem('yookassa_order', JSON.stringify(data));
         toast.success('Заказ создан! Загружаем форму оплаты...');
