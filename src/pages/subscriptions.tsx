@@ -84,7 +84,7 @@ function SubscriptionCard({ subscription }: { subscription: DigitalSubscription 
           )}
 
           {url ? (
-            <>
+            <div className="ym-hide-content">
               <div className="mt-5 flex min-w-0 items-center gap-2 rounded-xl border border-light-400 bg-light-100 p-2 dark:border-dark-500 dark:bg-dark-400">
                 <code className="min-w-0 flex-1 truncate px-2 text-xs">{url}</code>
                 <button onClick={copyUrl} className="rounded-lg bg-white p-2 text-ozon-blue shadow-sm dark:bg-dark-300" aria-label="Скопировать ссылку">
@@ -99,7 +99,7 @@ function SubscriptionCard({ subscription }: { subscription: DigitalSubscription 
                   {showQr ? 'Скрыть QR' : 'Показать QR'}
                 </button>
                 {hiddifyUrl && (
-                  <a href={hiddifyUrl} className="inline-flex items-center gap-2 rounded-lg border border-light-500 px-4 py-2.5 text-sm font-semibold dark:border-dark-500">
+                  <a href={hiddifyUrl} className="ym-disable-tracklink inline-flex items-center gap-2 rounded-lg border border-light-500 px-4 py-2.5 text-sm font-semibold dark:border-dark-500">
                     <ExternalLink className="h-4 w-4" /> Открыть в Hiddify
                   </a>
                 )}
@@ -120,7 +120,7 @@ function SubscriptionCard({ subscription }: { subscription: DigitalSubscription 
                   </p>
                 </div>
               )}
-            </>
+            </div>
           ) : (
             <p className="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
               Ссылка ещё не подготовлена. Обратитесь в поддержку.
