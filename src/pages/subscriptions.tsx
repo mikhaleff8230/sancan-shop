@@ -5,7 +5,7 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import dayjs from 'dayjs';
 import toast from 'react-hot-toast';
 import { QRCodeSVG } from 'qrcode.react';
-import { Copy, ExternalLink, Headphones, KeyRound, ShoppingCart } from 'lucide-react';
+import { Copy, Headphones, KeyRound } from 'lucide-react';
 import DashboardLayout from '@/layouts/_dashboard';
 import Button from '@/components/ui/button';
 import Image from '@/components/ui/image';
@@ -36,9 +36,6 @@ function SubscriptionCard({ subscription }: { subscription: DigitalSubscription 
   const image = subscription.product?.image;
   const imageUrl =
     typeof image === 'string' ? image : image?.thumbnail || image?.original;
-  const renewalProduct = ['expired', 'revoked', 'cancelled'].includes(subscription.status)
-    ? subscription.product
-    : null;
   const dates = [
     { label: 'Покупка', value: subscription.purchased_at },
     { label: 'Активация', value: subscription.activated_at },
@@ -76,7 +73,7 @@ function SubscriptionCard({ subscription }: { subscription: DigitalSubscription 
               )}
             </div>
             <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-ozon-blue dark:bg-blue-950/40">
-              {url && subscription.status === 'pending_activation' ? 'Можно подключаться' : statusLabels[subscription.status]}
+              {url && subscription.status === 'pending_activation' ? 'Ссылка доступна' : statusLabels[subscription.status]}
             </span>
           </div>
 
@@ -86,22 +83,16 @@ function SubscriptionCard({ subscription }: { subscription: DigitalSubscription 
             </dl>
           )}
 
-          {subscription.product?.instructions && (
-            <div className="mt-4 rounded-xl bg-light-200 p-4 text-sm leading-6 text-dark dark:bg-dark-400 dark:text-light">
-              {subscription.product.instructions}
-            </div>
-          )}
-
           {url ? (
             <div className="ym-hide-content">
               <div className="mt-5 rounded-xl bg-light-100 p-4 dark:bg-dark-400">
-                <h3 className="text-sm font-semibold text-dark dark:text-light">Как подключиться в Happ</h3>
+                <h3 className="text-sm font-semibold text-dark dark:text-light">Данные для подключения</h3>
                 <p className="mt-1 text-sm text-dark dark:text-light">
-                  Скопируйте ссылку, добавьте её в Happ и нажмите «Подключиться».
+                  Добавьте ссылку или QR-код в совместимое приложение.
                 </p>
-                <a href="https://github.com/Happ-proxy/happ-desktop" target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-ozon-blue hover:underline">
-                  <ExternalLink className="h-4 w-4" /> Скачать Happ
-                </a>
+                {url.startsWith('https://sub.sancan.ru:8443/') && (
+                  <p className="mt-1 text-sm text-light-900">Подключение на Windows проверено в Happ.</p>
+                )}
               </div>
               <div className="mt-5 flex min-w-0 items-center gap-2 rounded-xl border border-light-400 bg-light-100 p-2 dark:border-dark-500 dark:bg-dark-400">
                 <code className="min-w-0 flex-1 break-all px-2 text-xs">{url}</code>
@@ -121,20 +112,14 @@ function SubscriptionCard({ subscription }: { subscription: DigitalSubscription 
                 <div className="mt-4 inline-flex flex-col items-center rounded-xl border border-light-400 bg-white p-4 dark:border-dark-500">
                   <QRCodeSVG value={url} size={180} level="M" includeMargin />
                   <p className="mt-2 max-w-[220px] text-center text-xs text-light-900">
-                    Отсканируйте QR-код в Happ на устройстве, которое хотите подключить.
+                    QR-код содержит ссылку этой подписки.
                   </p>
                 </div>
               )}
             </div>
           ) : (
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              {renewalProduct ? (
-                <Link href={routes.productUrl(renewalProduct.slug, renewalProduct.id)} className="inline-flex items-center gap-2 rounded-lg border border-light-500 px-4 py-2.5 text-sm font-semibold dark:border-dark-500">
-                  <ShoppingCart className="h-4 w-4" /> Купить новый период
-                </Link>
-              ) : (
-                <p className="text-sm text-light-900">Ссылка пока недоступна.</p>
-              )}
+              <p className="text-sm text-light-900">Ссылка недоступна.</p>
               <Link href={routes.chat} className="inline-flex items-center gap-2 rounded-lg border border-light-500 px-4 py-2.5 text-sm font-semibold dark:border-dark-500">
                 <Headphones className="h-4 w-4" /> Поддержка
               </Link>
@@ -171,7 +156,7 @@ const SubscriptionsPage: NextPageWithLayout = () => {
         <div className="rounded-2xl border border-dashed border-light-500 p-12 text-center dark:border-dark-500">
           <KeyRound className="mx-auto h-10 w-10 text-light-900" />
           <h2 className="mt-4 text-lg font-semibold">Подписок пока нет</h2>
-          <p className="mt-2 text-sm text-light-900">После оплаты цифровая подписка появится здесь автоматически.</p>
+          <p className="mt-2 text-sm text-light-900">Здесь отображаются выданные вам подписки.</p>
         </div>
       )}
       <div className="space-y-5">
