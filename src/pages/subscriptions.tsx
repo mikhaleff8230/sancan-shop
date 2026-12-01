@@ -17,7 +17,7 @@ import {
 } from '@/data/subscription';
 
 const statusLabels: Record<DigitalSubscription['status'], string> = {
-  pending_activation: 'Активация не подтверждена',
+  pending_activation: 'Ожидает подключения',
   active: 'Активна',
   expired: 'Срок в SANCAN истёк',
   suspended: 'Приостановлена',
@@ -25,8 +25,8 @@ const statusLabels: Record<DigitalSubscription['status'], string> = {
   cancelled: 'Отменена',
 };
 
-function formatDate(value?: string | null) {
-  return value ? dayjs(value).format('DD.MM.YYYY HH:mm') : 'Не определена';
+function formatDate(value: string) {
+  return dayjs(value).format('DD.MM.YYYY HH:mm');
 }
 
 function SubscriptionCard({ subscription }: { subscription: DigitalSubscription }) {
@@ -36,14 +36,24 @@ function SubscriptionCard({ subscription }: { subscription: DigitalSubscription 
   const image = subscription.product?.image;
   const imageUrl =
     typeof image === 'string' ? image : image?.thumbnail || image?.original;
-  const hiddifyUrl = url
-    ? `hiddify://import/${url}#${encodeURIComponent(name)}`
-    : undefined;
+  const renewalProduct = ['expired', 'revoked', 'cancelled'].includes(subscription.status)
+    ? subscription.product
+    : null;
+  const dates = [
+    { label: 'Покупка', value: subscription.purchased_at },
+    { label: 'Активация', value: subscription.activated_at },
+    { label: 'Начало срока', value: subscription.starts_at },
+    { label: 'Действует до', value: subscription.expires_at },
+  ];
 
   const copyUrl = async () => {
     if (!url) return;
-    await navigator.clipboard.writeText(url);
-    toast.success('Ссылка подписки скопирована');
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success('Ссылка подписки скопирована');
+    } catch {
+      toast.error('Не удалось скопировать ссылку. Выделите и скопируйте её вручную.');
+    }
   };
 
   return (
@@ -61,21 +71,20 @@ function SubscriptionCard({ subscription }: { subscription: DigitalSubscription 
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold text-dark dark:text-light">{name}</h2>
-              <p className="mt-1 text-sm text-light-900">
-                Заказ № {subscription.order?.tracking_number || '—'}
-              </p>
+              {subscription.order?.tracking_number && (
+                <p className="mt-1 text-sm text-light-900">Заказ № {subscription.order.tracking_number}</p>
+              )}
             </div>
             <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-ozon-blue dark:bg-blue-950/40">
-              {statusLabels[subscription.status]}
+              {url && subscription.status === 'pending_activation' ? 'Можно подключаться' : statusLabels[subscription.status]}
             </span>
           </div>
 
-          <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <Info label="Покупка" value={formatDate(subscription.purchased_at)} />
-            <Info label="Активация" value={formatDate(subscription.activated_at)} />
-            <Info label="Начало" value={formatDate(subscription.starts_at)} />
-            <Info label="Окончание" value={formatDate(subscription.expires_at)} />
-          </dl>
+          {dates.some(({ value }) => value) && (
+            <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-3 text-sm">
+              {dates.map(({ label, value }) => value && <Info key={label} label={label} value={formatDate(value)} />)}
+            </dl>
+          )}
 
           {subscription.product?.instructions && (
             <div className="mt-4 rounded-xl bg-light-200 p-4 text-sm leading-6 text-dark dark:bg-dark-400 dark:text-light">
@@ -85,46 +94,51 @@ function SubscriptionCard({ subscription }: { subscription: DigitalSubscription 
 
           {url ? (
             <div className="ym-hide-content">
+              <div className="mt-5 rounded-xl bg-light-100 p-4 dark:bg-dark-400">
+                <h3 className="text-sm font-semibold text-dark dark:text-light">Как подключиться в Happ</h3>
+                <p className="mt-1 text-sm text-dark dark:text-light">
+                  Скопируйте ссылку, добавьте её в Happ и нажмите «Подключиться».
+                </p>
+                <a href="https://github.com/Happ-proxy/happ-desktop" target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-ozon-blue hover:underline">
+                  <ExternalLink className="h-4 w-4" /> Скачать Happ
+                </a>
+              </div>
               <div className="mt-5 flex min-w-0 items-center gap-2 rounded-xl border border-light-400 bg-light-100 p-2 dark:border-dark-500 dark:bg-dark-400">
-                <code className="min-w-0 flex-1 truncate px-2 text-xs">{url}</code>
-                <button onClick={copyUrl} className="rounded-lg bg-white p-2 text-ozon-blue shadow-sm dark:bg-dark-300" aria-label="Скопировать ссылку">
-                  <Copy className="h-4 w-4" />
-                </button>
+                <code className="min-w-0 flex-1 break-all px-2 text-xs">{url}</code>
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button onClick={copyUrl} className="inline-flex items-center gap-2 rounded-lg bg-ozon-blue px-4 py-2.5 text-sm font-semibold text-white">
-                  <Copy className="h-4 w-4" /> Скопировать
+                  <Copy className="h-4 w-4" /> Скопировать ссылку
                 </button>
                 <button onClick={() => setShowQr((value) => !value)} className="rounded-lg border border-light-500 px-4 py-2.5 text-sm font-semibold dark:border-dark-500">
                   {showQr ? 'Скрыть QR' : 'Показать QR'}
                 </button>
-                {hiddifyUrl && (
-                  <a href={hiddifyUrl} className="ym-disable-tracklink inline-flex items-center gap-2 rounded-lg border border-light-500 px-4 py-2.5 text-sm font-semibold dark:border-dark-500">
-                    <ExternalLink className="h-4 w-4" /> Открыть в Hiddify
-                  </a>
-                )}
                 <Link href={routes.chat} className="inline-flex items-center gap-2 rounded-lg border border-light-500 px-4 py-2.5 text-sm font-semibold dark:border-dark-500">
                   <Headphones className="h-4 w-4" /> Поддержка
                 </Link>
-                {subscription.product && ['expired', 'revoked', 'cancelled'].includes(subscription.status) && (
-                  <Link href={routes.productUrl(subscription.product.slug, subscription.product.id)} className="inline-flex items-center gap-2 rounded-lg border border-light-500 px-4 py-2.5 text-sm font-semibold dark:border-dark-500">
-                    <ShoppingCart className="h-4 w-4" /> Купить новый период
-                  </Link>
-                )}
               </div>
               {showQr && (
                 <div className="mt-4 inline-flex flex-col items-center rounded-xl border border-light-400 bg-white p-4 dark:border-dark-500">
                   <QRCodeSVG value={url} size={180} level="M" includeMargin />
                   <p className="mt-2 max-w-[220px] text-center text-xs text-light-900">
-                    Отсканируйте в Happ, Hiddify или v2rayNG
+                    Отсканируйте QR-код в Happ на устройстве, которое хотите подключить.
                   </p>
                 </div>
               )}
             </div>
           ) : (
-            <p className="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
-              Ссылка ещё не подготовлена. Обратитесь в поддержку.
-            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              {renewalProduct ? (
+                <Link href={routes.productUrl(renewalProduct.slug, renewalProduct.id)} className="inline-flex items-center gap-2 rounded-lg border border-light-500 px-4 py-2.5 text-sm font-semibold dark:border-dark-500">
+                  <ShoppingCart className="h-4 w-4" /> Купить новый период
+                </Link>
+              ) : (
+                <p className="text-sm text-light-900">Ссылка пока недоступна.</p>
+              )}
+              <Link href={routes.chat} className="inline-flex items-center gap-2 rounded-lg border border-light-500 px-4 py-2.5 text-sm font-semibold dark:border-dark-500">
+                <Headphones className="h-4 w-4" /> Поддержка
+              </Link>
+            </div>
           )}
         </div>
       </div>
@@ -149,9 +163,6 @@ const SubscriptionsPage: NextPageWithLayout = () => {
     <div className="flex min-h-full flex-col">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-dark dark:text-light">Мои подписки</h1>
-        <p className="mt-1 text-sm text-light-900">
-          Постоянные ссылки, сроки доступа и инструкции подключения.
-        </p>
       </div>
 
       {isLoading && <p className="py-12 text-center text-light-900">Загрузка подписок…</p>}
