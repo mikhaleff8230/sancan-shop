@@ -236,7 +236,14 @@ export default function CartCheckout({ name, email, phone, address, note, clearC
       if (data && data.confirmation_token) {
         trackOrderCreated(data, items, amount);
         // Сохраняем данные для отображения виджета
-        localStorage.setItem('yookassa_order', JSON.stringify(data));
+        localStorage.setItem(
+          'yookassa_order',
+          JSON.stringify({
+            ...data,
+            has_digital_products: items.some((item) => item.is_digital),
+            is_digital_only: isDigitalOnly,
+          })
+        );
         toast.success('Заказ создан! Загружаем форму оплаты...');
         clearCart();
         // Редирект на страницу с виджетом

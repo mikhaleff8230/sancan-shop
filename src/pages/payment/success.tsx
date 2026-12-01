@@ -5,37 +5,99 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import GeneralLayout from '@/layouts/_general-layout';
 import type { NextPageWithLayout } from '@/types';
 import { trackPaymentSuccess } from '@/lib/metrika';
+import { getAuthToken } from '@/data/client/token.utils';
+
+async function confirmDigitalPayment(orderNumber: string, signal: AbortSignal) {
+  const token = getAuthToken();
+  if (!token) return false;
+
+  const apiBase = (process.env.NEXT_PUBLIC_REST_API_ENDPOINT || 'https://api.sancan.ru')
+    .replace(/\/$/, '').replace(/\/api$/, '');
+  const response = await fetch(`${apiBase}/api/payments/yookassa/confirm`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ tracking_number: orderNumber }),
+    signal,
+  });
+  if (!response.ok) return false;
+
+  const payment = await response.json();
+  return payment.tracking_number === orderNumber
+    && (payment.status === 'PAID' || payment.status === 'ALREADY_PAID');
+}
 
 const PaymentSuccessPage: NextPageWithLayout = () => {
   const router = useRouter();
   const [orderNumber, setOrderNumber] = useState<string>('');
   const [loading, setLoading] = useState(true);
+  const [isDigitalOrder, setIsDigitalOrder] = useState(false);
+  const [isDigitalOnly, setIsDigitalOnly] = useState(false);
+  const [paymentPending, setPaymentPending] = useState(false);
 
   useEffect(() => {
-    // Получаем номер заказа из localStorage или URL
     const orderData = localStorage.getItem('yookassa_order');
-    let trackedOrderId = '';
-    
+    let trackedOrderId: string | undefined;
+    let hasDigitalProducts = false;
+    let digitalOnly = false;
+
     if (orderData) {
       try {
         const data = JSON.parse(orderData);
         if (data.order_id) {
-          setOrderNumber(data.order_id);
-          trackedOrderId = data.order_id;
+          trackedOrderId = String(data.order_id);
+          setOrderNumber(trackedOrderId);
+          hasDigitalProducts = data.has_digital_products === true;
+          digitalOnly = data.is_digital_only === true;
         }
-      } catch (e) {
-        console.error('Error parsing order data:', e);
+      } catch {
+        localStorage.removeItem('yookassa_order');
       }
     }
-    
-    // Очищаем localStorage после получения данных
-    if (orderData) {
+
+    if (!trackedOrderId || !hasDigitalProducts) {
       localStorage.removeItem('yookassa_order');
+      trackPaymentSuccess(trackedOrderId);
+      setLoading(false);
+      return;
     }
 
-    trackPaymentSuccess(trackedOrderId || undefined);
-    
-    setLoading(false);
+    setIsDigitalOrder(true);
+    setIsDigitalOnly(digitalOnly);
+    const pendingOrder = JSON.stringify({
+      order_id: trackedOrderId,
+      has_digital_products: true,
+      is_digital_only: digitalOnly,
+    });
+    localStorage.setItem('yookassa_order', pendingOrder);
+
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 6000);
+    let active = true;
+    void confirmDigitalPayment(trackedOrderId, controller.signal)
+      .catch(() => false)
+      .then((confirmed) => {
+        if (!active) return;
+
+        if (confirmed) {
+          if (localStorage.getItem('yookassa_order') === pendingOrder) {
+            localStorage.removeItem('yookassa_order');
+          }
+          trackPaymentSuccess(trackedOrderId);
+        }
+        setPaymentPending(!confirmed);
+        setLoading(false);
+      })
+      .finally(() => window.clearTimeout(timeout));
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, []);
 
   const handleContinueShopping = () => {
@@ -51,7 +113,9 @@ const PaymentSuccessPage: NextPageWithLayout = () => {
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#00D4AA] mx-auto mb-4"></div>
-          <p className="text-gray-600">Загрузка...</p>
+          <p className="text-gray-600">
+            {isDigitalOrder ? 'Проверяем оплату в ЮKassa…' : 'Загрузка...'}
+          </p>
         </div>
       </div>
     );
@@ -62,7 +126,7 @@ const PaymentSuccessPage: NextPageWithLayout = () => {
       <div className="max-w-2xl w-full mx-auto p-6">
         <div className="bg-white rounded-xl shadow-lg p-8 text-center">
           {/* Иконка успеха */}
-          <div className="mb-6">
+          {!paymentPending && <div className="mb-6">
             <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100">
               <svg
                 className="h-10 w-10 text-green-600"
@@ -78,16 +142,20 @@ const PaymentSuccessPage: NextPageWithLayout = () => {
                 />
               </svg>
             </div>
-          </div>
+          </div>}
 
           {/* Заголовок */}
           <h1 className="text-3xl font-bold text-gray-900 mb-4">
-            Оплата успешно завершена!
+            {paymentPending ? 'Подтверждаем оплату' : 'Оплата успешно завершена!'}
           </h1>
 
           {/* Описание */}
           <p className="text-lg text-gray-600 mb-6">
-            Спасибо за ваш заказ. Мы получили оплату и приступили к его обработке.
+            {paymentPending
+              ? 'Мы продолжим проверку автоматически. Подписка появится в личном кабинете после подтверждения оплаты и выдачи.'
+              : isDigitalOrder
+                ? 'Оплата подтверждена. Подписка появится в личном кабинете после выдачи.'
+                : 'Спасибо за ваш заказ. Мы получили оплату и приступили к его обработке.'}
           </p>
 
           {/* Номер заказа */}
@@ -99,7 +167,7 @@ const PaymentSuccessPage: NextPageWithLayout = () => {
           )}
 
           {/* Что дальше */}
-          <div className="bg-gray-50 rounded-lg p-6 mb-6 text-left">
+          {!isDigitalOnly && !paymentPending && <div className="bg-gray-50 rounded-lg p-6 mb-6 text-left">
             <h2 className="font-semibold text-gray-900 mb-3">Что дальше?</h2>
             <ul className="space-y-2 text-sm text-gray-600">
               <li className="flex items-start">
@@ -151,10 +219,18 @@ const PaymentSuccessPage: NextPageWithLayout = () => {
                 <span>Как только заказ будет готов к отправке, мы уведомим вас</span>
               </li>
             </ul>
-          </div>
+          </div>}
 
           {/* Кнопки действий */}
           <div className="flex flex-col sm:flex-row gap-4">
+            {isDigitalOrder && (
+              <button
+                onClick={() => router.push('/subscriptions')}
+                className="flex-1 px-6 py-3 bg-[#00D4AA] text-white font-semibold rounded-lg hover:bg-[#00C49A] transition-colors"
+              >
+                Мои подписки
+              </button>
+            )}
             <button
               onClick={handleViewOrders}
               className="flex-1 px-6 py-3 bg-[#00D4AA] text-white font-semibold rounded-lg hover:bg-[#00C49A] transition-colors"

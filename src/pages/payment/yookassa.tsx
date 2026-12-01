@@ -36,9 +36,6 @@ const YooKassaPaymentPage: NextPageWithLayout = () => {
   }, []);
 
   const handleSuccess = () => {
-    // Очищаем localStorage
-    localStorage.removeItem('yookassa_order');
-    // Редирект на страницу успеха
     router.push('/payment/success');
   };
 
